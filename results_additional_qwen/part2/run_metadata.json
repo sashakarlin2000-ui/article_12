@@ -1,0 +1,19 @@
+{
+  "data": "data/processed/market_data_with_regime.csv",
+  "days": 60,
+  "tickers": [
+    "NVDA",
+    "SPX",
+    "TSLA"
+  ],
+  "top_k": 3,
+  "models_requested": [
+    "groq:qwen/qwen3.8-27b"
+  ],
+  "models_used": [
+    "groq:qwen/qwen3.8-27b"
+  ],
+  "models_disabled": {},
+  "n_successful_responses": 360,
+  "elapsed_sec": 2155.2
+}

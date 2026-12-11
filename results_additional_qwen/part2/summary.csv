@@ -1,0 +1,5 @@
+config,n_predictions,mean_accuracy,mean_mcc
+standard_majority_voting,180,0.2389,-0.0137
+standard_confidence_weighted_voting,180,0.2389,-0.0137
+regime-aware_majority_voting,180,0.2222,-0.023
+regime-aware_confidence_weighted_voting,180,0.2222,-0.023

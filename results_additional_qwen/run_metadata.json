@@ -1,0 +1,90 @@
+﻿{
+    "experiment":  "additional_qwen_groq",
+    "provider":  "Groq",
+    "model":  "qwen/qwen3.8-27b",
+    "model_alias":  "groq:qwen/qwen3.8-27b",
+    "days_per_ticker":  60,
+    "tickers":  [
+                    "AAPL",
+                    "AMZN",
+                    "MSFT",
+                    "NVDA",
+                    "SPX",
+                    "TSLA"
+                ],
+    "modes":  [
+                  "standard",
+                  "regime-aware"
+              ],
+    "top_k":  3,
+    "workers":  2,
+    "rpm":  10,
+    "total_successful_responses":  720,
+    "total_elapsed_sec":  4310.2,
+    "parts":  [
+                  {
+                      "successful_responses":  360,
+                      "elapsed_sec":  2155.0,
+                      "name":  "part1",
+                      "tickers":  [
+                                      "AAPL",
+                                      "AMZN",
+                                      "MSFT"
+                                  ]
+                  },
+                  {
+                      "successful_responses":  360,
+                      "elapsed_sec":  2155.2,
+                      "name":  "part2",
+                      "tickers":  [
+                                      "NVDA",
+                                      "SPX",
+                                      "TSLA"
+                                  ]
+                  }
+              ],
+    "source_metadata":  [
+                            {
+                                "data":  "data/processed/market_data_with_regime.csv",
+                                "days":  60,
+                                "tickers":  [
+                                                "AAPL",
+                                                "AMZN",
+                                                "MSFT"
+                                            ],
+                                "top_k":  3,
+                                "models_requested":  [
+                                                         "groq:qwen/qwen3.8-27b"
+                                                     ],
+                                "models_used":  [
+                                                    "groq:qwen/qwen3.8-27b"
+                                                ],
+                                "models_disabled":  {
+
+                                                    },
+                                "n_successful_responses":  360,
+                                "elapsed_sec":  2155.0
+                            },
+                            {
+                                "data":  "data/processed/market_data_with_regime.csv",
+                                "days":  60,
+                                "tickers":  [
+                                                "NVDA",
+                                                "SPX",
+                                                "TSLA"
+                                            ],
+                                "top_k":  3,
+                                "models_requested":  [
+                                                         "groq:qwen/qwen3.8-27b"
+                                                     ],
+                                "models_used":  [
+                                                    "groq:qwen/qwen3.8-27b"
+                                                ],
+                                "models_disabled":  {
+
+                                                    },
+                                "n_successful_responses":  360,
+                                "elapsed_sec":  2155.2
+                            }
+                        ]
+}
