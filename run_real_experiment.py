@@ -11,7 +11,7 @@
   чтобы не жечь квоту на 429/401.
 
 Ключи берутся из переменных окружения или локального .env:
-OPENROUTER_API_KEY, GEMINI_API_KEY, ANYMODEL_API_KEY.
+OPENROUTER_API_KEY, GEMINI_API_KEY, ANYMODEL_API_KEY, tooken_key.
 """
 
 import argparse
@@ -38,6 +38,10 @@ from llm_predictor import (
     OllamaCloudProvider,
     OrcaRouterProvider,
     OpenRouterProvider,
+    TokenBudget,
+    TokenBudgetExceeded,
+    TokenUsageUnavailable,
+    TookenProvider,
     predict_for_day,
     safe_name,
 )
@@ -86,7 +90,7 @@ AUTH_ERROR_MARKERS = (
 _write_lock = threading.Lock()
 
 
-def build_provider(name):
+def build_provider(name, token_budget=None):
     kind, model = name.split(":", 1)
     if kind == "gemini":
         return GeminiProvider(model_name=model)
@@ -108,6 +112,8 @@ def build_provider(name):
         else:
             max_tokens = 512
         return AnymodelProvider(model_name=model, max_tokens=max_tokens)
+    if kind == "tooken":
+        return TookenProvider(model_name=model, token_budget=token_budget)
     raise ValueError(f"Неизвестный провайдер: {name!r}")
 
 
@@ -234,6 +240,20 @@ class Runner:
                 use_cache=use_cache,
                 max_retries=self.max_retries,
             )
+        except (TokenBudgetExceeded, TokenUsageUnavailable) as exc:
+            with self.lock:
+                self.fail_streak[key] = self.fail_streak.get(key, 0) + 1
+                self.stats["error"] += 1
+                self.disabled[key] = str(exc)[:160]
+            self.record({
+                "date": payload["date"],
+                "ticker": payload["ticker"],
+                "retrieval_mode": retrieval_mode,
+                "model": key,
+                "status": "error",
+                "error": str(exc)[:300],
+            })
+            return None
         except Exception as exc:
             with self.lock:
                 self.fail_streak[key] = self.fail_streak.get(key, 0) + 1
@@ -253,6 +273,8 @@ class Runner:
         with self.lock:
             self.fail_streak[key] = 0
             self.stats["ok"] += 1
+        response = dict(response)
+        usage = response.pop("_usage", None)
         rec = {
             "date": payload["date"],
             "ticker": payload["ticker"],
@@ -262,6 +284,8 @@ class Runner:
             "response": response,
             "payload": payload,
         }
+        if isinstance(usage, dict):
+            rec["usage"] = usage
         self.record(rec)
         return rec
 
@@ -334,6 +358,12 @@ def main():
     ap.add_argument("--rpm", type=int, default=12,
                     help="Лимит запросов в минуту на модель (0 = без лимита)")
     ap.add_argument("--max-retries", type=int, default=1)
+    ap.add_argument(
+        "--max-total-tokens",
+        type=int,
+        default=None,
+        help="Общий лимит токенов для поддерживаемых провайдеров",
+    )
     ap.add_argument("--out-dir", default="results_real")
     ap.add_argument("--cache-dir", default="llm_cache_real")
     ap.add_argument("--no-cache", action="store_true")
@@ -344,6 +374,23 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     cache_dir = Path(args.cache_dir)
     store_path = out_dir / "llm_responses.jsonl"
+    prior_usage = 0
+    prior_metadata_path = out_dir / "run_metadata.json"
+    if args.max_total_tokens is not None and prior_metadata_path.is_file():
+        prior_metadata = json.loads(
+            prior_metadata_path.read_text(encoding="utf-8")
+        )
+        prior_budget = prior_metadata.get("token_budget", {})
+        prior_usage = int(
+            prior_budget.get(
+                "used_tokens", prior_metadata.get("usage_total_tokens", 0)
+            )
+        )
+    token_budget = (
+        TokenBudget(args.max_total_tokens, initial_used_tokens=prior_usage)
+        if args.max_total_tokens is not None
+        else None
+    )
 
     data = pd.read_csv(args.data)
     data["Date"] = pd.to_datetime(data["Date"])
@@ -373,17 +420,28 @@ def main():
     print(f"Уже в кэше успешных ответов: {len(store)}", flush=True)
 
     providers = []
+    failed_tooken_models = []
     for name in args.models:
-        provider = build_provider(name)
+        provider = build_provider(name, token_budget=token_budget)
         if not args.skip_preflight:
             ok, reason = preflight(provider)
             status = "OK " if ok else "DROP"
             print(f"[preflight] {status} {provider.name()}: {reason}", flush=True)
             if not ok:
+                if name.startswith("tooken:"):
+                    failed_tooken_models.append(provider.name())
                 continue
         providers.append(provider)
+    if failed_tooken_models:
+        print(
+            "[preflight] aborting comparative run; Tooken models failed: "
+            + ", ".join(failed_tooken_models),
+            flush=True,
+        )
+        providers = []
     if not providers:
-        raise SystemExit("Ни одна модель не прошла preflight")
+        if not failed_tooken_models:
+            raise SystemExit("Ни одна модель не прошла preflight")
 
     runner = Runner(store_path, cache_dir, out_dir / "llm", args.max_fail_streak,
                     limiter=RateLimiter(args.rpm), max_retries=args.max_retries)
@@ -434,9 +492,17 @@ def main():
         "n_successful_responses": len(store),
         "elapsed_sec": round(time.time() - started, 1),
     }
+    if token_budget is not None:
+        metadata["token_budget"] = token_budget.snapshot()
+        metadata["usage_total_tokens"] = token_budget.snapshot()["used_tokens"]
     (out_dir / "run_metadata.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    if failed_tooken_models:
+        raise SystemExit(
+            "Comparative run aborted because one or more requested Tooken "
+            "models failed preflight."
+        )
 
     configs = [
         (mode, method)

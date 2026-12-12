@@ -11,6 +11,9 @@ from llm_predictor import (
     DEFAULT_PROMPT_TEMPLATE,
     LLMOutputError,
     MockLLMProvider,
+    TokenBudget,
+    TokenBudgetExceeded,
+    TookenProvider,
     build_llm_payload,
     build_prompt,
     parse_llm_output,
@@ -211,3 +214,51 @@ def test_permanently_invalid_raises():
             log_dir=Path("llm_cache_test"), use_cache=False,
             max_retries=1,
         )
+
+
+def test_token_budget_reserves_and_settles_usage():
+    budget = TokenBudget(100)
+    reservation = budget.reserve(80)
+    with pytest.raises(TokenBudgetExceeded):
+        budget.reserve(21)
+
+    within_budget = budget.settle(reservation, 35)
+    assert within_budget is True
+    assert budget.snapshot() == {
+        "limit": 100,
+        "used_tokens": 35,
+        "reserved_tokens": 0,
+    }
+
+
+def test_tooken_provider_tracks_usage_without_exposing_key(monkeypatch):
+    import requests
+
+    class FakeResponse:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {
+                "choices": [{"message": {"content": '{"ok": true}'}}],
+                "usage": {
+                    "prompt_tokens": 6,
+                    "completion_tokens": 3,
+                    "total_tokens": 9,
+                },
+            }
+
+    monkeypatch.setenv("TEST_TOOKEN_KEY", "local-test-secret")
+    monkeypatch.setattr(requests, "post", lambda *args, **kwargs: FakeResponse())
+    budget = TokenBudget(2000)
+    provider = TookenProvider(
+        "deepseek-v4.1-flash-1017",
+        api_key_env="TEST_TOOKEN_KEY",
+        token_budget=budget,
+    )
+    raw = provider.complete("test prompt")
+
+    assert provider.name() == "tooken:deepseek-v4.1-flash-1017"
+    assert raw == '{"ok": true}'
+    assert raw.usage["total_tokens"] == 9
+    assert budget.snapshot()["used_tokens"] == 9

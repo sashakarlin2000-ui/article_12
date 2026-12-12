@@ -34,6 +34,7 @@ import hashlib
 import json
 import os
 import re
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -64,6 +65,79 @@ DEFAULT_PROMPT_TEMPLATE = (
 )
 
 VALID_PREDICTIONS = ("UP", "DOWN", "HOLD")
+
+
+class TokenBudgetExceeded(RuntimeError):
+    """The configured aggregate API token budget would be exceeded."""
+
+
+class TokenUsageUnavailable(RuntimeError):
+    """The provider omitted usage data needed to enforce a token budget."""
+
+
+class TokenBudget:
+    def __init__(self, limit, initial_used_tokens=0):
+        if limit <= 0 or initial_used_tokens < 0 or initial_used_tokens > limit:
+            raise ValueError("Invalid token budget or initial usage.")
+        self.limit = int(limit)
+        self.used_tokens = int(initial_used_tokens)
+        self.reserved_tokens = 0
+        self._lock = threading.Lock()
+
+    def reserve(self, estimated_tokens):
+        estimated_tokens = int(estimated_tokens)
+        with self._lock:
+            if self.used_tokens + self.reserved_tokens + estimated_tokens > self.limit:
+                raise TokenBudgetExceeded(
+                    f"Token budget of {self.limit} would be exceeded."
+                )
+            self.reserved_tokens += estimated_tokens
+        return estimated_tokens
+
+    def release(self, reserved_tokens):
+        with self._lock:
+            self.reserved_tokens -= reserved_tokens
+
+    def settle(self, reserved_tokens, actual_tokens):
+        with self._lock:
+            self.reserved_tokens -= reserved_tokens
+            self.used_tokens += actual_tokens
+            return self.used_tokens + self.reserved_tokens <= self.limit
+
+    def snapshot(self):
+        with self._lock:
+            return {
+                "limit": self.limit,
+                "used_tokens": self.used_tokens,
+                "reserved_tokens": self.reserved_tokens,
+            }
+
+
+def total_tokens_from_usage(usage):
+    if not isinstance(usage, dict):
+        return None
+    total = usage.get("total_tokens")
+    if isinstance(total, int) and not isinstance(total, bool) and total >= 0:
+        return total
+    input_tokens = usage.get("prompt_tokens", usage.get("input_tokens"))
+    output_tokens = usage.get("completion_tokens", usage.get("output_tokens"))
+    if (
+        isinstance(input_tokens, int)
+        and not isinstance(input_tokens, bool)
+        and input_tokens >= 0
+        and isinstance(output_tokens, int)
+        and not isinstance(output_tokens, bool)
+        and output_tokens >= 0
+    ):
+        return input_tokens + output_tokens
+    return None
+
+
+class LLMCompletion(str):
+    def __new__(cls, content, usage=None):
+        instance = super().__new__(cls, content)
+        instance.usage = usage
+        return instance
 
 
 class LLMOutputError(ValueError):
@@ -288,12 +362,16 @@ class OpenAIChatProvider(LLMProvider):
         base_url="https://api.openai.com/v1",
         extra_headers=None,
         max_tokens=None,
+        token_budget=None,
+        timeout=120,
     ):
         self.model_name = model_name
         self.api_key_env = api_key_env
         self.base_url = base_url
         self.extra_headers = extra_headers or {}
         self.max_tokens = max_tokens
+        self.token_budget = token_budget
+        self.timeout = timeout
 
     def name(self):
         return f"{type(self).__name__.lower().replace('provider','')}:{self.model_name}"
@@ -319,24 +397,57 @@ class OpenAIChatProvider(LLMProvider):
         if self.max_tokens is not None:
             request_body["max_tokens"] = self.max_tokens
 
-        response = requests.post(
-            f"{self.base_url}/chat/completions",
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-                **self.extra_headers,
-            },
-            json=request_body,
-            timeout=120,
-        )
-
-        if response.status_code != 200:
-            detail = response.text[:200]
-            raise RuntimeError(
-                f"{self.base_url} вернул {response.status_code}: {detail}"
+        reservation = None
+        if self.token_budget is not None:
+            request_bytes = sum(
+                len(message["content"].encode("utf-8"))
+                for message in request_body["messages"]
+            )
+            reservation = self.token_budget.reserve(
+                request_bytes + (self.max_tokens or 0) + 32
             )
 
-        return response.json()["choices"][0]["message"]["content"]
+        try:
+            response = requests.post(
+                f"{self.base_url}/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                    **self.extra_headers,
+                },
+                json=request_body,
+                timeout=self.timeout,
+            )
+
+            if response.status_code != 200:
+                raise RuntimeError(
+                    f"{self.base_url} вернул HTTP {response.status_code}"
+                )
+
+            body = response.json()
+            usage = body.get("usage") if isinstance(body, dict) else None
+            if self.token_budget is not None:
+                actual_tokens = total_tokens_from_usage(usage)
+                if actual_tokens is None:
+                    raise TokenUsageUnavailable(
+                        "Provider response omitted token usage; refusing "
+                        "to continue under the configured budget."
+                    )
+                within_budget = self.token_budget.settle(
+                    reservation, actual_tokens
+                )
+                reservation = None
+                if not within_budget:
+                    raise TokenBudgetExceeded(
+                        "Provider-reported usage exceeded the configured "
+                        "token budget."
+                    )
+
+            content = body["choices"][0]["message"]["content"]
+            return LLMCompletion(content, usage=usage)
+        finally:
+            if reservation is not None:
+                self.token_budget.release(reservation)
 
 
 class OpenRouterProvider(OpenAIChatProvider):
@@ -493,6 +604,28 @@ class AnymodelProvider(OpenAIChatProvider):
         )
 
 
+class TookenProvider(OpenAIChatProvider):
+    """OpenAI-compatible Tooken Club API with metered token usage."""
+
+    def __init__(
+        self,
+        model_name,
+        api_key_env="tooken_key",
+        token_budget=None,
+    ):
+        super().__init__(
+            model_name=model_name,
+            api_key_env=api_key_env,
+            base_url="https://tooken.club/v1",
+            max_tokens=1024,
+            token_budget=token_budget,
+            timeout=45,
+        )
+
+    def name(self):
+        return f"tooken:{self.model_name}"
+
+
 # --------------------------------------------------------------------------
 # Прогноз одного дня
 # --------------------------------------------------------------------------
@@ -565,6 +698,8 @@ def predict_for_day(
             cached = json.loads(cache_file.read_text(encoding="utf-8"))
             if "prediction" in cached:
                 record["cached"] = True
+                if "_usage" in cached:
+                    record["usage"] = cached["_usage"]
                 _record_to_jsonl(record, Path(log_dir))
                 return cached
         except Exception:
@@ -574,15 +709,22 @@ def predict_for_day(
     for attempt in range(1 + int(max_retries)):
         try:
             raw = provider.complete(prompt, temperature=temperature)
+        except (TokenBudgetExceeded, TokenUsageUnavailable):
+            raise
         except Exception as exc:  # сетевые/API ошибки логируются
             last_error = f"provider_error: {exc}"
             time.sleep(1)
             continue
 
         record["raw_response"] = raw
+        usage = getattr(raw, "usage", None)
+        if isinstance(usage, dict):
+            record["usage"] = usage
         try:
             parsed = parse_llm_output(raw)
             parsed["model"] = parsed["model"] or provider.name()
+            if isinstance(usage, dict):
+                parsed["_usage"] = usage
             record["status"] = "ok"
             last_error = None
             break

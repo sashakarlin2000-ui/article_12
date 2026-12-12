@@ -1,0 +1,152 @@
+{
+  "created_at_utc": "2026-12-07T07:45:32.056899+00:00",
+  "external_model_calls_made": false,
+  "sources": [
+    {
+      "run": "results_real_ollama_2026-11-06",
+      "response_log": {
+        "path": "results_real_ollama_2026-11-06\\llm_responses.jsonl",
+        "sha256": "7fe690c9d5492d1a99de3ab52263ab278a265ca60c42e18fe27fc6c09f0217b7",
+        "records": 1440,
+        "status_counts": {
+          "ok": 1440
+        },
+        "model_counts": {
+          "ollamacloud:gpt-oss:120b": 720,
+          "ollamacloud:gpt-oss:20b": 720
+        },
+        "unique_prediction_keys": 1440,
+        "duplicate_prediction_keys": 0,
+        "successful_unique_prediction_keys": 1440,
+        "successful_duplicate_prediction_keys": 0,
+        "successful_unique_pairs_by_model_mode": {
+          "ollamacloud:gpt-oss:120b|regime-aware": 360,
+          "ollamacloud:gpt-oss:120b|standard": 360,
+          "ollamacloud:gpt-oss:20b|regime-aware": 360,
+          "ollamacloud:gpt-oss:20b|standard": 360
+        }
+      },
+      "prompt_log": {
+        "path": "results_real_ollama_2026-11-06\\llm\\llm_prompts_log.jsonl",
+        "sha256": "b60cd2e73745286ac4b3e2fd25fd8565d73a97c878a98c2ed86bfd964ba3cbf5",
+        "records": 1440,
+        "status_counts": {
+          "ok": 1440
+        },
+        "model_counts": {
+          "ollamacloud:gpt-oss:120b": 720,
+          "ollamacloud:gpt-oss:20b": 720
+        }
+      }
+    },
+    {
+      "run": "results_real_ollama_gemma4_2026-11-07",
+      "response_log": {
+        "path": "results_real_ollama_gemma4_2026-11-07\\llm_responses.jsonl",
+        "sha256": "e07898e2f1b49be9ef71562ecd842a1305dbc99fb2c4db1111fe33328d4cd2a1",
+        "records": 720,
+        "status_counts": {
+          "ok": 720
+        },
+        "model_counts": {
+          "ollamacloud:gemma4:31b": 720
+        },
+        "unique_prediction_keys": 720,
+        "duplicate_prediction_keys": 0,
+        "successful_unique_prediction_keys": 720,
+        "successful_duplicate_prediction_keys": 0,
+        "successful_unique_pairs_by_model_mode": {
+          "ollamacloud:gemma4:31b|regime-aware": 360,
+          "ollamacloud:gemma4:31b|standard": 360
+        }
+      },
+      "prompt_log": {
+        "path": "results_real_ollama_gemma4_2026-11-07\\llm\\llm_prompts_log.jsonl",
+        "sha256": "85bfe16a86f17979f06938da1a9a7ec0658b11860731d6be5bd9cca98533c440",
+        "records": 720,
+        "status_counts": {
+          "ok": 720
+        },
+        "model_counts": {
+          "ollamacloud:gemma4:31b": 720
+        }
+      }
+    },
+    {
+      "run": "results_real_ollama_nemotron3_nano_2026-11-06",
+      "response_log": {
+        "path": "results_real_ollama_nemotron3_nano_2026-11-06\\llm_responses.jsonl",
+        "sha256": "291edf1beb5c31b64fe5ca261de377e0a209b6f6d400821136f7ed44a89d79d1",
+        "records": 730,
+        "status_counts": {
+          "error": 10,
+          "ok": 720
+        },
+        "model_counts": {
+          "ollamacloud:nemotron-3-nano:30b": 730
+        },
+        "unique_prediction_keys": 720,
+        "duplicate_prediction_keys": 10,
+        "successful_unique_prediction_keys": 720,
+        "successful_duplicate_prediction_keys": 0,
+        "successful_unique_pairs_by_model_mode": {
+          "ollamacloud:nemotron-3-nano:30b|regime-aware": 360,
+          "ollamacloud:nemotron-3-nano:30b|standard": 360
+        }
+      },
+      "prompt_log": {
+        "path": "results_real_ollama_nemotron3_nano_2026-11-06\\llm\\llm_prompts_log.jsonl",
+        "sha256": "dc74ef59c6ff2194f26ea74f649ff12abe950db98eee1a2d50297c35d98fdcd8",
+        "records": 730,
+        "status_counts": {
+          "error": 10,
+          "ok": 720
+        },
+        "model_counts": {
+          "ollamacloud:nemotron-3-nano:30b": 730
+        }
+      }
+    },
+    {
+      "run": "results_real_ollama_nemotron3_ultra_2026-11-06",
+      "response_log": {
+        "path": "results_real_ollama_nemotron3_ultra_2026-11-06\\llm_responses.jsonl",
+        "sha256": "457c235cf3c54ddd2e1657d0f5018a98414b79f10584eb186dcace204b9c2b0b",
+        "records": 1062,
+        "status_counts": {
+          "error": 27,
+          "ok": 1035
+        },
+        "model_counts": {
+          "ollamacloud:nemotron-3-ultra": 1062
+        },
+        "unique_prediction_keys": 720,
+        "duplicate_prediction_keys": 342,
+        "successful_unique_prediction_keys": 720,
+        "successful_duplicate_prediction_keys": 315,
+        "successful_unique_pairs_by_model_mode": {
+          "ollamacloud:nemotron-3-ultra|regime-aware": 360,
+          "ollamacloud:nemotron-3-ultra|standard": 360
+        }
+      },
+      "prompt_log": {
+        "path": "results_real_ollama_nemotron3_ultra_2026-11-06\\llm\\llm_prompts_log.jsonl",
+        "sha256": "5814ed2b46846f90cd6550024e32a253ff73f74172f103140cf73179d1240e80",
+        "records": 1060,
+        "status_counts": {
+          "error": 25,
+          "missing": 231,
+          "ok": 804
+        },
+        "model_counts": {
+          "ollamacloud:nemotron-3-ultra": 1060
+        }
+      }
+    }
+  ],
+  "consolidated": {
+    "llm_responses.jsonl": 3952,
+    "llm_prompt_logs.jsonl": 3950
+  },
+  "prompt_content_note": "Prompt logs contain prompt hashes and run metadata, not full rendered prompt text. Response records retain structured input payloads."
+}
