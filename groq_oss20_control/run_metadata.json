@@ -16,9 +16,7 @@
   "models_used": [
     "groq:openai/gpt-oss-20b"
   ],
-  "models_disabled": {
-    "groq:openai/gpt-oss-20b": "groq:openai/gpt-oss-20b 2026-09-21: provider_error: https://api.groq.com/openai/v1 вернул HTTP 429"
-  },
-  "n_successful_responses": 326,
-  "elapsed_sec": 2025.3
+  "models_disabled": {},
+  "n_successful_responses": 720,
+  "elapsed_sec": 163.3
 }

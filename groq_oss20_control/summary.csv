@@ -1,5 +1,5 @@
 config,n_predictions,mean_accuracy,mean_mcc
-no-retrieval_majority_voting,163,0.2897,0.0021
-no-retrieval_confidence_weighted_voting,163,0.2897,0.0021
-standard_majority_voting,163,0.3841,0.0005
-standard_confidence_weighted_voting,163,0.3841,0.0005
+no-retrieval_majority_voting,360,0.2972,-0.0009
+no-retrieval_confidence_weighted_voting,360,0.2972,-0.0009
+standard_majority_voting,360,0.3889,-0.0315
+standard_confidence_weighted_voting,360,0.3889,-0.0315
