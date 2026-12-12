@@ -1,0 +1,24 @@
+{
+  "data": "data/processed/market_data_with_regime.csv",
+  "days": 60,
+  "tickers": [
+    "AAPL",
+    "AMZN",
+    "MSFT",
+    "NVDA",
+    "SPX",
+    "TSLA"
+  ],
+  "top_k": 3,
+  "models_requested": [
+    "groq:openai/gpt-oss-20b"
+  ],
+  "models_used": [
+    "groq:openai/gpt-oss-20b"
+  ],
+  "models_disabled": {
+    "groq:openai/gpt-oss-20b": "groq:openai/gpt-oss-20b 2026-09-21: provider_error: https://api.groq.com/openai/v1 вернул HTTP 429"
+  },
+  "n_successful_responses": 326,
+  "elapsed_sec": 2025.3
+}
