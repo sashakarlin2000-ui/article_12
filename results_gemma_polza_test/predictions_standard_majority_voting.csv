@@ -1,0 +1,11 @@
+Date,Ticker,Prediction,Probability,Score,Method,Regime,RetrievalMode,NAnalogues,FallbackUsed,ModelsFailed,ModelPredictions
+2026-09-25,AAPL,DOWN,0.35,1.0,majority_voting,Sideways,standard,3,False,[],"[{""model"": ""polza:google/gemma-4-31b-it"", ""prediction"": ""DOWN"", ""confidence"": 0.65}]"
+2026-09-28,AAPL,DOWN,0.32,1.0,majority_voting,Sideways,standard,3,False,[],"[{""model"": ""polza:google/gemma-4-31b-it"", ""prediction"": ""DOWN"", ""confidence"": 0.68}]"
+2026-09-29,AAPL,UP,0.62,1.0,majority_voting,Sideways,standard,3,False,[],"[{""model"": ""polza:google/gemma-4-31b-it"", ""prediction"": ""UP"", ""confidence"": 0.65}]"
+2026-09-30,AAPL,HOLD,0.48,1.0,majority_voting,Sideways,standard,3,False,[],"[{""model"": ""polza:google/gemma-4-31b-it"", ""prediction"": ""HOLD"", ""confidence"": 0.65}]"
+2026-10-01,AAPL,HOLD,0.48,1.0,majority_voting,Sideways,standard,3,False,[],"[{""model"": ""polza:google/gemma-4-31b-it"", ""prediction"": ""HOLD"", ""confidence"": 0.65}]"
+2026-10-02,AAPL,HOLD,0.48,1.0,majority_voting,Sideways,standard,3,False,[],"[{""model"": ""polza:google/gemma-4-31b-it"", ""prediction"": ""HOLD"", ""confidence"": 0.65}]"
+2026-10-05,AAPL,HOLD,0.48,1.0,majority_voting,Sideways,standard,3,False,[],"[{""model"": ""polza:google/gemma-4-31b-it"", ""prediction"": ""HOLD"", ""confidence"": 0.65}]"
+2026-10-06,AAPL,HOLD,0.52,1.0,majority_voting,Sideways,standard,3,False,[],"[{""model"": ""polza:google/gemma-4-31b-it"", ""prediction"": ""HOLD"", ""confidence"": 0.65}]"
+2026-10-07,AAPL,HOLD,0.48,1.0,majority_voting,Sideways,standard,3,False,[],"[{""model"": ""polza:google/gemma-4-31b-it"", ""prediction"": ""HOLD"", ""confidence"": 0.65}]"
+2026-10-08,AAPL,UP,0.68,1.0,majority_voting,Sideways,standard,3,False,[],"[{""model"": ""polza:google/gemma-4-31b-it"", ""prediction"": ""UP"", ""confidence"": 0.72}]"

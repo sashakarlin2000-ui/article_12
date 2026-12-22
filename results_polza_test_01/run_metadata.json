@@ -1,0 +1,17 @@
+{
+  "data": "data/processed/market_data_with_regime.csv",
+  "days": 10,
+  "tickers": [
+    "AAPL"
+  ],
+  "top_k": 3,
+  "models_requested": [
+    "polza:openai/gpt-oss-20b"
+  ],
+  "models_used": [
+    "polza:openai/gpt-oss-20b"
+  ],
+  "models_disabled": {},
+  "n_successful_responses": 3,
+  "elapsed_sec": 74.1
+}

@@ -1,0 +1,4 @@
+Date,Ticker,Prediction,Probability,Score,Method,Regime,RetrievalMode,NAnalogues,FallbackUsed,ModelsFailed,ModelPredictions
+2026-09-28,AAPL,DOWN,0.4,1.0,majority_voting,Sideways,standard,3,False,[],"[{""model"": ""polza:openai/gpt-oss-20b"", ""prediction"": ""DOWN"", ""confidence"": 0.55}]"
+2026-09-30,AAPL,DOWN,0.45,1.0,majority_voting,Sideways,standard,3,False,[],"[{""model"": ""polza:openai/gpt-oss-20b"", ""prediction"": ""DOWN"", ""confidence"": 0.55}]"
+2026-10-02,AAPL,DOWN,0.35,1.0,majority_voting,Sideways,standard,3,False,[],"[{""model"": ""polza:openai/gpt-oss-20b"", ""prediction"": ""DOWN"", ""confidence"": 0.55}]"

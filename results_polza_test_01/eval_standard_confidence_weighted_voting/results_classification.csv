@@ -1,0 +1,2 @@
+ticker,n_days,accuracy,balanced_accuracy,precision,recall,f1,mcc,brier_score,log_loss
+AAPL,3,1.0,1.0,0.3333333333333333,0.3333333333333333,0.3333333333333333,0.0,0.16166666666666668,

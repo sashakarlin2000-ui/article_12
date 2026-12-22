@@ -1,0 +1,2 @@
+ticker,n_days,cumulative_return,annualized_return,sharpe_ratio,max_drawdown,volatility,win_rate,total_turnover,n_trades,commissions_total,slippage_total,buy_hold_cumulative_return
+AAPL,10,0.02667907090763344,0.9415772058684198,4.254867736596357,-0.014085020525383185,0.15878463712326438,0.3,5.0,4,0.005,0.0025,-0.012988514324480005
