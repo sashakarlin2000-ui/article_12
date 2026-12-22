@@ -9,3 +9,4 @@ pytest>=8.0.0
 hmmlearn>=0.3.0 ; python_version < "3.13"
 openai>=1.0.0 ; python_version >= "3.8"
 python-dotenv>=1.0.0
+requests>=2.31

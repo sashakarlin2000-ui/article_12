@@ -32,10 +32,7 @@ llm_cache_*/
 results_real_pilot/
 llm_cache_spot/
 results_spot/
-llm_cache_test/
-results_regime/
 *.jsonl
-.env
 
 # Восстановленный публичный пакет логов исследования
 !article_results/recovered_raw/
@@ -44,3 +41,9 @@ results_regime/
 # Промежуточный отдельный прогон Tooken (публикуется после проверки)
 results_tooken_independent_2026-04-20_2026-07-15/
 llm_cache_tooken_independent_2026-04-20_2026-07-15/
+
+# Temporary files
+~$*.docx
+.pytest_cache/
+*.sqlite-wal
+*.sqlite-shm
