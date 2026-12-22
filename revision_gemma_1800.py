@@ -1,5 +1,8 @@
 """Run from article_12 with python revision_gemma_1800.py (offline), add --run for Polza."""
 import argparse
+import signal
+from collections import deque
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import hashlib
 import json
 import os
@@ -162,65 +165,112 @@ def run(db, jobs, args):
     done = {r[0] for r in db.execute("SELECT id FROM ok")}
     spent = db.execute("SELECT coalesce(sum(cost),0) FROM attempts").fetchone()[0]
     print(f"Saved {len(done)}/1800, reported cost {spent:.4f} RUB", flush=True)
-    next_slot = 0
+    queue = deque((j, 0) for j in jobs if j["id"] not in done)
+    pending = {}
+    next_slot = 0.0
     count = 0
-    for j in jobs:
+    stop = None
+
+    def interrupt(*_):
+        nonlocal stop
+        stop = "Interrupted. In-flight requests saved where possible."
+
+    def send(j):
+        return requests.post(URL, json=j["body"], timeout=(15,120),
+                             headers={"Authorization":"Bearer "+key}, allow_redirects=False)
+
+    def collect(j, attempt, resp):
+        nonlocal next_slot, spent
         uid = j["id"]
-        if uid in done:
-            continue
-        for attempt in range(6):
-            if count >= args.limit or spent >= args.budget:
-                print("Reached call limit or reported cost threshold.")
-                return
-            time.sleep(max(0, next_slot-time.monotonic()))
-            next_slot = time.monotonic()+60/args.rpm
-            count += 1
-            resp = requests.post(URL, json=j["body"], timeout=(15,120),
-                                 headers={"Authorization":"Bearer "+key}, allow_redirects=False)
-            status = resp.status_code
-            body = resp.json() if status == 200 else {}
-            usage = body.get("usage") or {}
-            cost = usage.get("cost_rub")
-            with db:
-                db.execute("INSERT INTO attempts VALUES(?,?,?,?,?)",
-                           (uid, datetime.now(timezone.utc).isoformat(), status, cost, encode(body)))
-            if status in (429, 500, 502, 503, 504):
-                delay = wait_seconds(resp.headers.get("Retry-After"), attempt)
-                print(f"{uid} HTTP {status}, pause {delay:.0f}s", flush=True)
-                if attempt == 5:
-                    raise SystemExit("Repeated API errors. Resume later.")
-                time.sleep(delay)
-                continue
-            if status != 200:
-                raise SystemExit(f"HTTP {status}, stopped at {uid}")
-            if cost is None:
-                raise SystemExit("Missing cost_rub. Check balance before continuing.")
-            spent += float(cost)
-            try:
-                result = parse_llm_output(body["choices"][0]["message"]["content"])
-            except (ValueError, KeyError, TypeError, IndexError, RuntimeError) as err:
-                print(f"{uid} invalid output: {type(err).__name__}",flush=True)
-                if attempt >= 1:
-                    raise SystemExit("Repeated invalid output; inspect attempts before resuming.")
-                continue
-            result.update(cost_rub=cost, provider=body.get("provider"), served_model=body.get("model"))
-            with db:
-                db.execute("INSERT INTO ok VALUES(?,?)", (uid,encode(result)))
-            done.add(uid)
-            if len(done) % 25 == 0:
-                print(f"Projected total: {spent*1800/len(done):.2f} RUB", flush=True)
-            print(f"{len(done)}/1800 {uid} {spent:.4f} RUB",flush=True)
-            break
+        status = resp.status_code
+        body = resp.json() if status == 200 else {}
+        usage = body.get("usage") or {}
+        cost = usage.get("cost_rub")
+        with db:
+            db.execute("INSERT INTO attempts VALUES(?,?,?,?,?)",
+                       (uid, datetime.now(timezone.utc).isoformat(), status, cost, encode(body)))
+        if status in (429, 500, 502, 503, 504):
+            delay = wait_seconds(resp.headers.get("Retry-After"), attempt)
+            print(f"{uid} HTTP {status}, pause {delay:.0f}s", flush=True)
+            if attempt == 5:
+                raise SystemExit("Repeated API errors. Resume later.")
+            next_slot = max(next_slot, time.monotonic() + delay)
+            queue.appendleft((j, attempt + 1))
+            return
+        if status != 200:
+            raise SystemExit(f"HTTP {status}, stopped at {uid}")
+        if cost is None:
+            raise SystemExit("Missing cost_rub. Check balance before continuing.")
+        spent += float(cost)
+        try:
+            result = parse_llm_output(body["choices"][0]["message"]["content"])
+        except (ValueError, KeyError, TypeError, IndexError, RuntimeError) as err:
+            print(f"{uid} invalid output: {type(err).__name__}",flush=True)
+            if attempt >= 1:
+                raise SystemExit("Repeated invalid output; inspect attempts before resuming.")
+            queue.append((j, attempt + 1))
+            return
+        result.update(cost_rub=cost, provider=body.get("provider"), served_model=body.get("model"))
+        with db:
+            db.execute("INSERT INTO ok VALUES(?,?)", (uid,encode(result)))
+        done.add(uid)
+        if len(done) % 25 == 0:
+            print(f"Projected total: {spent*1800/len(done):.2f} RUB", flush=True)
+        print(f"{len(done)}/1800 {uid} {spent:.4f} RUB",flush=True)
+
+    # Only the main thread touches SQLite, the budget and the shared rate limit.
+    print(f"Workers: {args.workers}, total RPM: {args.rpm}", flush=True)
+    old_handler = signal.signal(signal.SIGINT, interrupt)
+    try:
+        with ThreadPoolExecutor(max_workers=args.workers) as pool:
+            while queue or pending:
+                for future in [f for f in pending if f.done()]:
+                    j, attempt = pending.pop(future)
+                    try:
+                        collect(j, attempt, future.result())
+                    except (Exception, SystemExit) as exc:
+                        # Keep draining paid requests even on a fatal error.
+                        print(f"{j['id']}: {type(exc).__name__}: {exc}", flush=True)
+                        stop = "Stopped after error. Check balance before resuming."
+
+                if not stop and (count >= args.limit or spent >= args.budget):
+                    stop = "Reached call limit or reported cost threshold."
+                # Drain outstanding costs before sending the last few jobs near budget.
+                room = args.budget - spent
+                can_send = (not stop and queue and len(pending) < args.workers
+                            and (not pending or room >= 0.20 * (len(pending) + 1)))
+                delay = next_slot - time.monotonic()
+                if can_send and delay <= 0:
+                    j, attempt = queue.popleft()
+                    pending[pool.submit(send, j)] = (j, attempt)
+                    next_slot = time.monotonic() + 60 / args.rpm
+                    count += 1
+                    continue
+                timeout = min(0.5, delay) if can_send else 0.5
+                if pending:
+                    wait(pending, timeout=timeout, return_when=FIRST_COMPLETED)
+                elif can_send:
+                    time.sleep(timeout)
+                else:
+                    break
+    finally:
+        signal.signal(signal.SIGINT, old_handler)
+    if stop:
+        print(stop, flush=True)
+        if stop.startswith("Stopped after error"):
+            raise SystemExit(1)
+
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--run", action="store_true", help="Send paid requests")
+    parser.add_argument("--workers", type=int, default=1, help="Concurrent requests sharing one RPM limit")
     parser.add_argument("--rpm", type=int, default=10)
     parser.add_argument("--limit", type=int, default=1800, help="HTTP attempts per invocation")
     parser.add_argument("--budget", type=float, default=85, help="Cumulative reported RUB stop threshold")
     args = parser.parse_args()
-    if min(args.rpm,args.limit) < 1 or not 0 < args.budget < float("inf"):
+    if min(args.rpm,args.limit,args.workers) < 1 or not 0 < args.budget < float("inf"):
         parser.error("Use positive limits")
     OUT.mkdir(exist_ok=True)
     jobs = plan()
